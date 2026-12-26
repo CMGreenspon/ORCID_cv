@@ -89,6 +89,10 @@ def _make_reportlab_config(style: str) -> Dict[str, Any]:
                 # Space between an item's title row and its body row (reportlab's
                 # default cell padding gives 6pt).
                 "item_line_gap": 1,
+                # Plain-text cells (funding lines, review counts) use the body font
+                # instead of reportlab's Helvetica 10pt table default.
+                "plain_cell_style": "item_body_style",
+                "footer_font_size": 8,
             }
         )
         # ParagraphStyle leading defaults to 12pt whatever the font size, so set
@@ -110,6 +114,84 @@ def _make_reportlab_config(style: str) -> Dict[str, Any]:
                 leading=leading,
             )
         # The renderer holds this same dict, so it sees the overrides.
+    elif style.lower() == "academic-serif":
+        # A traditional academic layout: centered header, uppercase navy section
+        # headings with a rule running out to the margin, dates in a narrow left
+        # column and publications set as reference-list citations.
+        from reportlab.lib import colors
+        from reportlab.lib.enums import TA_CENTER
+
+        navy = "#1F3A5F"
+        config = {
+            "style": style.lower(),
+            "backend": "reportlab",
+            "pagesize": letter,
+            "margin": 36,
+            "item_spacing": 1.5,
+            "item_line_gap": 1,
+            "date_gutter": 58,
+            "section_gap": 7,
+            "heading_body_gap": 3,
+            "person_gap": 3,
+            "heading_rule_width": 0.6,
+            "heading_rule_color": navy,
+            "plain_cell_style": "item_body_style",
+            "page_footer": False,
+            "footer_font_name": "Times-Roman",
+            "footer_font_size": 8.5,
+            "initalize_authors": True,
+            "embolden_author": True,
+            "initalize_primary_author": True,
+            "person_title_style": ParagraphStyle(
+                "AcademicName",
+                alignment=TA_CENTER,
+                fontSize=20,
+                leading=22,
+                fontName="Times-Bold",
+            ),
+            "person_summary_style": ParagraphStyle(
+                "AcademicContact",
+                alignment=TA_CENTER,
+                fontSize=9,
+                leading=11,
+                fontName="Times-Roman",
+            ),
+            "section_style": ParagraphStyle(
+                "AcademicSection",
+                alignment=TA_LEFT,
+                fontSize=10.5,
+                leading=12,
+                fontName="Times-Bold",
+                textColor=colors.HexColor(navy),
+            ),
+            # Unused by this layout's tables but kept so shared code finds them
+            "item_title_style": ParagraphStyle(
+                "AcademicTitle", alignment=TA_LEFT, fontSize=9, fontName="Times-Bold"
+            ),
+            "item_misc_style": ParagraphStyle(
+                "AcademicMisc", alignment=TA_LEFT, fontSize=9, fontName="Times-Roman"
+            ),
+            "item_date_style": ParagraphStyle(
+                "AcademicDate",
+                alignment=TA_LEFT,
+                fontSize=8.5,
+                leading=10.5,
+                fontName="Times-Roman",
+                textColor=colors.HexColor("#555555"),
+            ),
+            "item_body_style": ParagraphStyle(
+                "AcademicBody",
+                alignment=TA_LEFT,
+                fontSize=9,
+                leading=10.5,
+                fontName="Times-Roman",
+                underlineWidth=0.5,
+                underlineOffset="-0.1*F",
+            ),
+        }
+        from orcid_cv.styles import AcademicRenderer
+
+        config["renderer"] = AcademicRenderer(config)
     else:
         raise ValueError(f"Invalid style: {style}")
 
@@ -205,6 +287,41 @@ def _make_typst_config(style: str) -> Dict[str, Any]:
                 "footer_font_size": 8,
             }
         )
+    elif style.lower() == "academic-serif":
+        # Typst counterpart of the reportlab academic-serif style.
+        navy = "#1F3A5F"
+        config = _make_typst_config("greenspon-condensed")
+        config.update(
+            {
+                "style": style.lower(),
+                "margin": 36,
+                "bottom_margin": 36,
+                # Libertinus Serif ships with typst, so it is always available.
+                "font_family": ("Times New Roman", "Libertinus Serif", "New Computer Modern"),
+                "line_leading": 3.25,
+                "cell_padding": 0,
+                "item_spacing": 5,
+                "review_row_spacing": 3.5,
+                "section_spacing": 11,
+                "body_font_size": 9,
+                "person_title_font_size": 20,
+                "person_summary_font_size": 9,
+                "person_gap": 7,
+                "section_font_size": 10.5,
+                "section_color": navy,
+                "item_date_font_size": 8.5,
+                "item_body_font_size": 9,
+                "date_gutter": 58,
+                "date_color": "#555555",
+                "heading_rule_width": 0.6,
+                "heading_rule_color": navy,
+                "heading_body_gap": 5,
+                "footer_font_size": 8.5,
+            }
+        )
+        from orcid_cv.typst_styles import AcademicTypstRenderer
+
+        config["renderer"] = AcademicTypstRenderer(config)
     else:
         raise ValueError(f"Invalid style: {style}")
 

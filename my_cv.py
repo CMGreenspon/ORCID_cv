@@ -136,7 +136,7 @@ def main():
     parser.add_argument(
         "--style",
         default=STYLE,
-        help=f"CV style, e.g. greenspon-default or greenspon-condensed (default: {STYLE})",
+        help=f"CV style, e.g. greenspon-default, greenspon-condensed or academic-serif (default: {STYLE})",
     )
     args = parser.parse_args()
 

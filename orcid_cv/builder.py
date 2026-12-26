@@ -1,3 +1,4 @@
+import functools
 import os
 import logging
 from datetime import datetime
@@ -68,9 +69,20 @@ class FooterCanvas(canvas.Canvas):
 
     left_str: str = ""
 
-    def __init__(self, *args, **kwargs):
+    def __init__(
+        self,
+        *args,
+        footer_margin: float = 40,
+        footer_font_name: str = "Helvetica",
+        footer_font_size: float = 9,
+        **kwargs,
+    ):
         super(FooterCanvas, self).__init__(*args, **kwargs)
         self.pages = []
+        # The footer sits in the bottom margin, aligned with the text edges
+        self.footer_margin = footer_margin
+        self.footer_font_name = footer_font_name
+        self.footer_font_size = footer_font_size
 
     def showPage(self) -> None:
         self.pages.append(dict(self.__dict__))
@@ -86,14 +98,16 @@ class FooterCanvas(canvas.Canvas):
 
     def draw_canvas(self, page_count: int) -> None:
         page_str = f"Page {self._pageNumber} of {page_count}"
-        y = 40
+        m = self.footer_margin
+        width = self._pagesize[0]
+        y = m
         self.saveState()
         self.setStrokeColorRGB(0, 0, 0)
         self.setLineWidth(0.5)
-        self.line(40, y + 10, letter[0] - 40, y + 10)
-        self.setFont("Helvetica", 9)
-        self.drawString(letter[0] - 90, y, page_str)
-        self.drawString(40, y, datetime.today().strftime("%d-%b-%Y"))
+        self.line(m, y + 10, width - m, y + 10)
+        self.setFont(self.footer_font_name, self.footer_font_size)
+        self.drawString(width - m - 50, y, page_str)
+        self.drawString(m, y, datetime.today().strftime("%d-%b-%Y"))
         self.restoreState()
 
 
@@ -264,31 +278,13 @@ def add_work_section(
 
     column_widths = get_column_widths(config, "work")
     works = prepare_works(orcid_dict, config, search_str)
+    _ensure_renderer(config)
 
     is_heading = True
     for work in works:
         work_title = work["title"]
         work_date = work["date"]
-
-        author_cat = join_authors(work["authors"], bold=lambda name: f"<b>{name}</b>")
-
-        # Process DOI/link
-        link = work["link"]
-        if link is None:
-            work_str = work["journal"]
-        else:
-            anchor = (
-                f'<link href="{link["url"]}">{link["prefix"]}'
-                f'<u>{link["label"]} </u></link>'
-            )
-            work_str = f'{work["journal"]}, {anchor}'
-
-        if work["subtitle"]:
-            work_str = f'{work_str}, {work["subtitle"]}'
-
-        work_body = Paragraph(
-            f"{work_str}<br/>{author_cat}", style=config["item_body_style"]
-        )
+        work_body = config["renderer"].make_work_body(work)
 
         if is_heading:
             table_data, table_style = make_work_table(
@@ -416,7 +412,14 @@ def build_document(
     )
 
     if config.get("page_footer"):
-        doc.multiBuild(elements, canvasmaker=FooterCanvas)
+        # Optional "footer_font_name" / "footer_font_size"; Helvetica 9pt otherwise
+        canvasmaker = functools.partial(
+            FooterCanvas,
+            footer_margin=config["margin"],
+            footer_font_name=config.get("footer_font_name", "Helvetica"),
+            footer_font_size=config.get("footer_font_size", 9),
+        )
+        doc.multiBuild(elements, canvasmaker=canvasmaker)
     else:
         doc.build(elements)
     return None

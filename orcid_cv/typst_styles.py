@@ -138,14 +138,25 @@ class GreensponDefaultTypstRenderer(BaseTypstStyleRenderer):
 
     def section_heading(self, heading: str) -> str:
         cfg = self.config
+        # Optional keys: "section_color" and "heading_rule_color" (hex strings)
+        # and "section_uppercase"; without them headings are black, rules gray.
+        text = escape(heading)
+        if cfg.get("section_uppercase"):
+            text = f"#upper[{text}]"
+        fill = ""
+        if cfg.get("section_color"):
+            fill = f", fill: rgb({raw_str(cfg['section_color'])})"
+        rule_color = "gray"
+        if cfg.get("heading_rule_color"):
+            rule_color = f"rgb({raw_str(cfg['heading_rule_color'])})"
         return "\n".join(
             [
                 self.pad(
-                    f"#text(size: {cfg['section_font_size']}pt, weight: \"bold\")"
-                    f"[{escape(heading)}]"
+                    f"#text(size: {cfg['section_font_size']}pt, weight: \"bold\"{fill})"
+                    f"[{text}]"
                 ),
                 f"#v({cfg['heading_rule_gap']}pt)",
-                f"#line(length: 100%, stroke: {cfg['heading_rule_width']}pt + gray)",
+                f"#line(length: 100%, stroke: {cfg['heading_rule_width']}pt + {rule_color})",
                 f"#v({cfg['heading_body_gap']}pt)",
             ]
         )
@@ -284,4 +295,137 @@ class GreensponDefaultTypstRenderer(BaseTypstStyleRenderer):
         return (
             f"#grid(columns: {self._columns('review')}, "
             f"align: (left + top, left + top), {left}, {right})"
+        )
+
+
+def _sentence(markup: str, text: str) -> str:
+    """Appends a full stop to markup unless its plain text ends in punctuation."""
+    text = (text or "").rstrip()
+    return markup if not text or text[-1] in ".?!" else markup + "."
+
+
+class AcademicTypstRenderer(GreensponDefaultTypstRenderer):
+    """Typst counterpart of `styles.AcademicRenderer` (the 'academic-serif' style)."""
+
+    def _color(self, key: str) -> str:
+        return f"rgb({raw_str(self.config[key])})"
+
+    def section_heading(self, heading: str) -> str:
+        cfg = self.config
+        label = (
+            f"text(size: {cfg['section_font_size']}pt, weight: \"bold\", "
+            f"fill: {self._color('section_color')})[#upper[{escape(heading)}]]"
+        )
+        rule = (
+            f"line(length: 100%, stroke: {cfg['heading_rule_width']}pt "
+            f"+ {self._color('heading_rule_color')})"
+        )
+        return "\n".join(
+            [
+                f"#grid(columns: (auto, 1fr), column-gutter: 6pt, "
+                f"align: (left + horizon, left + horizon), {label}, {rule})",
+                f"#v({cfg['heading_body_gap']}pt)",
+            ]
+        )
+
+    def _dated(self, date: Any, body: str, starred: bool = False) -> str:
+        """An entry with its date in the narrow left column."""
+        cfg = self.config
+        marker = " #strong[\\*]" if starred else ""
+        date_markup = (
+            f"text(size: {cfg['item_date_font_size']}pt, "
+            f"fill: {self._color('date_color')})[{escape(date)}{marker}]"
+        )
+        return (
+            f"#grid(columns: ({cfg['date_gutter']}pt, 1fr), "
+            f"align: (left + top, left + top), {date_markup}, "
+            f"text(size: {cfg['item_body_font_size']}pt)[{body}])"
+        )
+
+    def make_person_block(self, person: Dict[str, Any], icons: Dict[str, str]) -> str:
+        cfg = self.config
+        details = [person.get(k, "") for k in ("role", "organization", "email")]
+        contact = " · ".join(str(d) for d in details if d)
+        parts = [
+            f"text(size: {cfg['person_title_font_size']}pt, weight: \"bold\")"
+            f"[{escape(person.get('fullname', ''))}]"
+        ]
+        if contact:
+            parts.append(f"text(size: {cfg['person_summary_font_size']}pt)[{escape(contact)}]")
+        if icons:
+            icon_markup = [
+                f"box(link({raw_str(url)})"
+                f"[#image({raw_str(name)}, width: {cfg['icon_size']}pt, "
+                f"height: {cfg['icon_size']}pt)])"
+                for name, url in icons.items()
+            ]
+            parts.append(
+                f"stack(dir: ltr, spacing: {cfg['icon_spacing']}pt, "
+                + ", ".join(icon_markup)
+                + ")"
+            )
+        return (
+            f"#align(center, stack(dir: ttb, spacing: {cfg['person_gap']}pt, "
+            + ", ".join(parts)
+            + "))\n"
+            + f"#v({cfg['item_spacing']}pt)"
+        )
+
+    def make_affiliation_block(self, affiliation: Dict[str, Any]) -> str:
+        place = ", ".join(
+            p for p in (affiliation.get("organization", ""), affiliation.get("department", "")) if p
+        )
+        body = f"#strong[{escape(affiliation.get('role', ''))}]"
+        if place:
+            body += f"{escape(', ' + place)}"
+        return self._dated(affiliation.get("date_range", ""), body)
+
+    def make_work_block(self, work: Dict[str, Any]) -> str:
+        """Sets a publication as a citation: authors. Title. Journal. Link."""
+        authors: List[Author] = work.get("authors", [])
+        author_markup = join_authors(
+            authors, bold=lambda name: f"#strong[{escape(name)}]", plain=escape
+        )
+        author_text = join_authors(authors)
+        parts = []
+        if author_markup:
+            parts.append(_sentence(author_markup, author_text))
+        # A leading "*" marks a selected work; it is shown by the date instead,
+        # away from the equal-contribution asterisks in the author list.
+        raw_title = work.get("title", "")
+        starred = raw_title.startswith("*")
+        title = raw_title.lstrip("*")
+        parts.append(_sentence(escape(title), title))
+        venue = ", ".join(p for p in (work.get("journal", ""), work.get("subtitle", "")) if p)
+        if venue:
+            parts.append(f"#emph[{_sentence(escape(venue), venue)}]")
+        link = work.get("link")
+        if link:
+            parts.append(
+                f"#link({raw_str(link['url'])})[{escape(link['prefix'])}"
+                f"#underline[{escape(link['label'])}]]"
+            )
+        return self._dated(work.get("date", ""), " ".join(parts), starred=starred)
+
+    def make_funding_block(self, fund: Dict[str, Any]) -> str:
+        title = fund.get("title", "")
+        body = _sentence(f"#strong[{escape(title)}]", title)
+        source = ", ".join(p for p in (fund.get("org", ""), fund.get("id", "")) if p)
+        if source:
+            body += " " + _sentence(escape(source), source)
+        if fund.get("role"):
+            body += f" #emph[{escape('Role: ' + fund['role'])}]"
+        return self._dated(fund.get("start_year", ""), body)
+
+    def make_review_block(
+        self, row: Tuple[Tuple[str, int], Optional[Tuple[str, int]]]
+    ) -> str:
+        cfg = self.config
+        first, second = row
+        size = cfg["item_body_font_size"]
+        left = f"text(size: {size}pt)[{escape(format_review(*first))}]"
+        right = f"text(size: {size}pt)[{escape(format_review(*second) if second else '')}]"
+        return (
+            f"#grid(columns: ({cfg['date_gutter']}pt, 1fr, 1fr), "
+            f"align: left + top, [], {left}, {right})"
         )
