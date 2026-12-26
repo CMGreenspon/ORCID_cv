@@ -75,6 +75,41 @@ def _make_reportlab_config(style: str) -> Dict[str, Any]:
         from orcid_cv.styles import GreensponDefaultRenderer
 
         config["renderer"] = GreensponDefaultRenderer(config)
+    elif style.lower() == "greenspon-condensed":
+        # Same look as greenspon-default, packed tighter: smaller margins, fonts,
+        # leading and gaps. Built on the default config so the two stay in sync.
+        config = _make_reportlab_config("greenspon-default")
+        config.update(
+            {
+                "style": style.lower(),
+                "margin": 28,
+                "item_spacing": 2,
+                "heading_rule_width": 1.5,
+                "heading_rule_padding": 1,
+                # Space between an item's title row and its body row (reportlab's
+                # default cell padding gives 6pt).
+                "item_line_gap": 1,
+            }
+        )
+        # ParagraphStyle leading defaults to 12pt whatever the font size, so set
+        # it explicitly or smaller fonts save no vertical space.
+        for key, font_size, leading in (
+            ("person_title_style", 18, 12),
+            ("person_summary_style", 8, 9.5),
+            ("section_style", 13, 11),
+            ("item_title_style", 9.5, 11),
+            ("item_date_style", 8, 9.5),
+            ("item_misc_style", 8, 9.5),
+            ("item_body_style", 8, 9.5),
+        ):
+            parent = config[key]
+            config[key] = ParagraphStyle(
+                parent.name + "Condensed",
+                parent=parent,
+                fontSize=font_size,
+                leading=leading,
+            )
+        # The renderer holds this same dict, so it sees the overrides.
     else:
         raise ValueError(f"Invalid style: {style}")
 
@@ -137,6 +172,39 @@ def _make_typst_config(style: str) -> Dict[str, Any]:
         from orcid_cv.typst_styles import GreensponDefaultTypstRenderer
 
         config["renderer"] = GreensponDefaultTypstRenderer(config)
+    elif style.lower() == "greenspon-condensed":
+        # Same look as greenspon-default, packed tighter. Built on the default
+        # config (the renderer holds this same dict, so it sees the overrides).
+        config = _make_typst_config("greenspon-default")
+        config.update(
+            {
+                "style": style.lower(),
+                "margin": 28,
+                "bottom_margin": 28,
+                "line_leading": 3.5,
+                "item_spacing": 8,
+                "review_row_spacing": 4,
+                "section_spacing": 8,
+                "cell_padding": 4,
+                "body_font_size": 8,
+                "person_title_font_size": 18,
+                "person_summary_font_size": 8,
+                "person_summary_offset": 9,
+                "section_font_size": 13,
+                "item_title_font_size": 9.5,
+                "item_date_font_size": 8,
+                "item_misc_font_size": 8,
+                "item_body_font_size": 8,
+                "item_line_gap": 3.5,
+                "heading_rule_gap": 10,
+                "heading_rule_width": 1.5,
+                "heading_body_gap": 2,
+                "icon_size": 12,
+                "icon_gap": 3,
+                "icon_spacing": 4,
+                "footer_font_size": 8,
+            }
+        )
     else:
         raise ValueError(f"Invalid style: {style}")
 

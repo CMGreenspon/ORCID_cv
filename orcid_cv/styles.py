@@ -35,6 +35,20 @@ class BaseStyleRenderer:
             ("BOTTOMPADDING", (0, 1), (-1, 1), self.config["heading_rule_padding"]),
         ]
 
+    def _item_line_gap_style(self, head_row: int) -> List[Tuple[Any, ...]]:
+        """
+        Optional gap between an item's title row and the body row below it, set
+        by the config's "item_line_gap" (total points, split across the two
+        rows' paddings). Without the key, reportlab's default padding is kept.
+        """
+        gap = self.config.get("item_line_gap")
+        if gap is None:
+            return []
+        return [
+            ("BOTTOMPADDING", (0, head_row), (-1, head_row), gap / 2),
+            ("TOPPADDING", (0, head_row + 1), (-1, head_row + 1), gap / 2),
+        ]
+
     def make_affiliation_table(
         self, affiliation: Dict[str, Any], section_heading: str = ""
     ) -> Tuple[List[List[Any]], List[Tuple[Any, ...]]]:
@@ -106,7 +120,7 @@ class GreensponDefaultRenderer(BaseStyleRenderer):
             table_style = [
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
                 ("NOSPLIT", (0, 0), (-1, -1)),
-            ]
+            ] + self._item_line_gap_style(0)
         else:
             table_data = [
                 [Paragraph(section_heading, style=self.config["section_style"]), ""],
@@ -117,7 +131,7 @@ class GreensponDefaultRenderer(BaseStyleRenderer):
             table_style = self._heading_table_style() + [
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
                 ("NOSPLIT", (0, 0), (-1, -1)),
-            ]
+            ] + self._item_line_gap_style(2)
         return table_data, table_style
 
     def make_work_table(
@@ -134,7 +148,7 @@ class GreensponDefaultRenderer(BaseStyleRenderer):
             table_style = [
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
                 ("NOSPLIT", (0, 0), (-1, -1)),
-            ]
+            ] + self._item_line_gap_style(0)
         else:
             table_data = [
                 [Paragraph(section_heading, style=self.config["section_style"]), ""],
@@ -148,7 +162,7 @@ class GreensponDefaultRenderer(BaseStyleRenderer):
             table_style = self._heading_table_style() + [
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
                 ("NOSPLIT", (0, 0), (-1, -1)),
-            ]
+            ] + self._item_line_gap_style(2)
         return table_data, table_style
 
     def make_funding_table(
@@ -167,7 +181,7 @@ class GreensponDefaultRenderer(BaseStyleRenderer):
             table_style = [
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
                 ("NOSPLIT", (0, 0), (-1, -1)),
-            ]
+            ] + self._item_line_gap_style(0)
         else:
             table_data = [
                 [Paragraph(section_heading, style=self.config["section_style"]), ""],
@@ -178,7 +192,7 @@ class GreensponDefaultRenderer(BaseStyleRenderer):
             table_style = self._heading_table_style() + [
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
                 ("NOSPLIT", (0, 0), (-1, -1)),
-            ]
+            ] + self._item_line_gap_style(2)
         return table_data, table_style
 
     def make_review_table(
