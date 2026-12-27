@@ -146,13 +146,22 @@ def add_work_section(
     config: Dict[str, Any],
     heading: str,
     search_str: Union[str, List[str]],
+    only: Union[str, List[str], None] = None,
+    exclude: Union[str, List[str], None] = None,
 ) -> None:
-    """Appends the specified work categories as a stylized section."""
+    """
+    Appends the specified work categories as a stylized section.
+
+    `only` and `exclude` filter on work IDs, letting selected and other
+    publications become separate sections.
+    """
     _ensure_renderer(config)
     renderer = config["renderer"]
     blocks = [
         renderer.make_work_block(w)
-        for w in prepare_works(orcid_dict, config, search_str)
+        for w in prepare_works(
+            orcid_dict, config, search_str, only=only, exclude=exclude
+        )
     ]
     _append_section(elements, config, heading, blocks)
 

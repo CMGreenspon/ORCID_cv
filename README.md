@@ -62,6 +62,17 @@ pass `save_source`:
 ocv.build_document(output_fname, elements, config, save_source=r"cv.typ")
 ```
 
+## Selected and other publications
+`add_work_section` takes `only` and `exclude` lists of work IDs (ORCID put-codes;
+`ocv.list_works(orcid_dir)` prints them), so one list splits a work type in two:
+```python
+selected = ["104077035", "169596753"]
+pubs = ["journal-article", "preprint"]
+ocv.add_work_section(elements, orcid_dict, config, 'Selected Publications', pubs, only=selected)
+ocv.add_work_section(elements, orcid_dict, config, 'Other Publications', pubs, exclude=selected)
+```
+In `my_cv.py`, set `SPLIT_PUBS = True` or pass `--split` to do this with `STARRED_WORKS`.
+
 ## Layout of the package
 * `parser.py` – reads the ORCID XML dump into a dictionary (cached as `ORCID.json`);
   employments, educations and services all share one affiliation loader

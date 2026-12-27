@@ -270,14 +270,23 @@ def add_work_section(
     config: Dict[str, Any],
     heading: str,
     search_str: Union[str, List[str]],
+    only: Union[str, List[str], None] = None,
+    exclude: Union[str, List[str], None] = None,
 ) -> None:
-    """Appends specified work categories as a stylized table to the CV flowables."""
+    """
+    Appends specified work categories as a stylized table to the CV flowables.
+
+    `only` and `exclude` filter on work IDs, letting selected and other
+    publications become separate sections.
+    """
     typst = _typst_delegate(config, "add_work_section")
     if typst:
-        return typst(elements, orcid_dict, config, heading, search_str)
+        return typst(
+            elements, orcid_dict, config, heading, search_str, only=only, exclude=exclude
+        )
 
     column_widths = get_column_widths(config, "work")
-    works = prepare_works(orcid_dict, config, search_str)
+    works = prepare_works(orcid_dict, config, search_str, only=only, exclude=exclude)
     _ensure_renderer(config)
 
     is_heading = True

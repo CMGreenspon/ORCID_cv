@@ -85,7 +85,7 @@ def _make_reportlab_config(style: str) -> Dict[str, Any]:
                 "margin": 28,
                 "item_spacing": 2,
                 "heading_rule_width": 1.5,
-                "heading_rule_padding": 1,
+                "heading_rule_padding": 0,
                 # Space between an item's title row and its body row (reportlab's
                 # default cell padding gives 6pt).
                 "item_line_gap": 1,
@@ -100,7 +100,7 @@ def _make_reportlab_config(style: str) -> Dict[str, Any]:
         for key, font_size, leading in (
             ("person_title_style", 18, 12),
             ("person_summary_style", 8, 9.5),
-            ("section_style", 13, 11),
+            ("section_style", 13, 9),
             ("item_title_style", 9.5, 11),
             ("item_date_style", 8, 9.5),
             ("item_misc_style", 8, 9.5),
@@ -278,7 +278,7 @@ def _make_typst_config(style: str) -> Dict[str, Any]:
                 "item_misc_font_size": 8,
                 "item_body_font_size": 8,
                 "item_line_gap": 3.5,
-                "heading_rule_gap": 10,
+                "heading_rule_gap": 7,
                 "heading_rule_width": 1.5,
                 "heading_body_gap": 2,
                 "icon_size": 12,

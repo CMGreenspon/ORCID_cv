@@ -5,6 +5,7 @@ Usage:
     python my_cv.py --mode cv
     python my_cv.py --mode papers
     python my_cv.py --style greenspon-condensed
+    python my_cv.py --split      # selected and other publications as two sections
 """
 
 import argparse
@@ -19,6 +20,7 @@ MODE = "cv"  # "cv" for the whole CV, "papers" for publications only
 ORCID_DIR = r"C:\Users\cmgreenspon\Downloads\0000-0002-6806-3302"
 STYLE = "greenspon-condensed"
 BACKEND = "reportlab"  # or "typst"
+SPLIT_PUBS = True  # True to list STARRED_WORKS in their own section, others after
 OUTPUT_FNAMES = {
     "cv": r"C:\Users\cmgreenspon\OneDrive - The University of Chicago\Miscellaneous\CMG_CV.pdf",
     "papers": r"C:\Users\cmgreenspon\Downloads\CMG_Papers.pdf",
@@ -26,23 +28,22 @@ OUTPUT_FNAMES = {
 
 # Works with co-first/last authors: work ID -> (num_first, num_last)
 EQUAL_AUTHORS = {
-    "104077035": (2, 0),
-    "117624833": (2, 0),
-    "146346630": (3, 0),
-    "217401609": (0, 2),
-    "184953056": (0, 2),
-    "189765308": (2, 0),
+    "104077035": (2, 0), # Cuneate
+    "117624833": (2, 0), # S2 texture
+    "146346630": (3, 0), # Nat comms ICMS connectivity
+    "217401609": (0, 2), # Breast psychophysics
+    "184953056": (0, 2), # Valle Science
+    "220811378": (2, 1), # ICMS Safety
 }
 
-# Works to mark with a star in the papers-only list
+# Selected works: their own section when splitting publications, otherwise marked
+# with a star in the papers-only list
 STARRED_WORKS = [
-    "104077035",
-    "169596753",
-    "173243281",
-    "183248945",
-    "184953056",
-    "189765308",
-    "50152425",
+    "220811378", # ICMS Safety
+    "104077035", # Cuneate
+    "173243281", # NBME 24
+    "184953056", # Valle Science
+    "50152425", # Spinal lamina
 ]
 
 
@@ -90,13 +91,28 @@ def load_orcid(orcid_dir):
     return orcid_dict
 
 
-def add_cv_sections(elements, orcid_dict, config):
+def add_publication_sections(elements, orcid_dict, config, split):
+    """Add publications as one section, or as selected and other sections."""
+    pub_types = ["journal-article", "preprint"]
+    if not split:
+        ocv.add_work_section(elements, orcid_dict, config, "Research Publications", pub_types)
+        return
+
+    for work_id in STARRED_WORKS:
+        get_work(orcid_dict, work_id)  # warn about IDs missing from the export
+    ocv.add_work_section(
+        elements, orcid_dict, config, "Selected Publications", pub_types, only=STARRED_WORKS
+    )
+    ocv.add_work_section(
+        elements, orcid_dict, config, "Other Publications", pub_types, exclude=STARRED_WORKS
+    )
+
+
+def add_cv_sections(elements, orcid_dict, config, split):
     ocv.add_person_section(elements, orcid_dict, config)
     ocv.add_affiliation_section(elements, orcid_dict, config, "Employment", "employment")
     ocv.add_affiliation_section(elements, orcid_dict, config, "Education", "education")
-    ocv.add_work_section(
-        elements, orcid_dict, config, "Research Publications", ["journal-article", "preprint"]
-    )
+    add_publication_sections(elements, orcid_dict, config, split)
     ocv.add_work_section(
         elements, orcid_dict, config, "Conference Presentations", ["conference-presentation"]
     )
@@ -109,16 +125,15 @@ def add_cv_sections(elements, orcid_dict, config):
     # ocv.add_work_section(elements, orcid_dict, config, "Software", "software")
 
 
-def add_papers_sections(elements, orcid_dict, config):
-    # Add stars to some titles
-    for work_id in STARRED_WORKS:
-        work = get_work(orcid_dict, work_id)
-        if work is not None and not work["title"].startswith("*"):
-            work["title"] = "*" + work["title"]
+def add_papers_sections(elements, orcid_dict, config, split):
+    # Add stars to some titles, unless they are getting a section of their own
+    if not split:
+        for work_id in STARRED_WORKS:
+            work = get_work(orcid_dict, work_id)
+            if work is not None and not work["title"].startswith("*"):
+                work["title"] = "*" + work["title"]
 
-    ocv.add_work_section(
-        elements, orcid_dict, config, "Research Publications", ["journal-article", "preprint"]
-    )
+    add_publication_sections(elements, orcid_dict, config, split)
 
 
 def main():
@@ -138,6 +153,12 @@ def main():
         default=STYLE,
         help=f"CV style, e.g. greenspon-default, greenspon-condensed or academic-serif (default: {STYLE})",
     )
+    parser.add_argument(
+        "--split",
+        action=argparse.BooleanOptionalAction,
+        default=SPLIT_PUBS,
+        help=f"split publications into selected and other sections (default: {SPLIT_PUBS})",
+    )
     args = parser.parse_args()
 
     orcid_dict = load_orcid(args.orcid_dir)
@@ -146,9 +167,9 @@ def main():
 
     elements = []
     if args.mode == "cv":
-        add_cv_sections(elements, orcid_dict, config)
+        add_cv_sections(elements, orcid_dict, config, args.split)
     else:
-        add_papers_sections(elements, orcid_dict, config)
+        add_papers_sections(elements, orcid_dict, config, args.split)
 
     output_fname = args.output or OUTPUT_FNAMES[args.mode]
     fullname = orcid_dict["personal"]["fullname"]

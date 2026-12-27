@@ -178,16 +178,29 @@ def prepare_works(
     orcid_dict: Dict[str, Any],
     config: Dict[str, Any],
     search_str: Union[str, List[str]],
+    only: Optional[Union[str, List[str]]] = None,
+    exclude: Optional[Union[str, List[str]]] = None,
 ) -> List[Dict[str, Any]]:
     """
     Returns the works matching `search_str`, sorted newest first, with authors,
     journal and link information resolved into markup-free fields.
+
+    `only` and `exclude` filter on work IDs (ORCID put-codes, the keys of
+    orcid_dict["work"]), so one list of IDs can split a work type into selected
+    and other sections. `only=None` keeps everything; an empty list keeps nothing.
     """
     if isinstance(search_str, str):
         search_str = [search_str]
 
-    works = dict_to_list(orcid_dict["work"])
-    works = [w for w in works if w.get("type") in search_str]
+    only_ids = None if only is None else {str(i) for i in _as_list(only)}
+    exclude_ids = {str(i) for i in _as_list(exclude)}
+    works = [
+        w
+        for work_id, w in orcid_dict["work"].items()
+        if w.get("type") in search_str
+        and (only_ids is None or str(work_id) in only_ids)
+        and str(work_id) not in exclude_ids
+    ]
     if not works:
         logger.warning(f"No matching works for: {search_str}")
         return []
